@@ -148,6 +148,8 @@ export function createLife(scene, world, player) {
   const life = {
     money: load('money') || 0,
     get driving() { return !!driven; },
+    get car() { return driven; },
+    cars, people, extra: [], stolen: false, impact: 0,
     reset(money) { if (driven) leave(); life.money = money ?? 0; store('money', life.money); carrying = false; nextStop(); },
     update(dt, camera, night, time) {
       const p = player.model.position, view = scene.fog.far;
@@ -168,7 +170,7 @@ export function createLife(scene, world, player) {
         c.g.visible = c.on && c.g.position.distanceTo(p) < view;
       });
       const walkers = people.filter(n => n.on && n.state === 'cross');
-      if (dt) stepCars(cars, driven ? walkers : [p, ...walkers], clock, dt, W.grip * (.6 + .4 * Math.min(1, W.vis)));
+      if (dt) stepCars(cars, driven ? [...walkers, ...life.extra] : [p, ...walkers, ...life.extra], clock, dt, W.grip * (.6 + .4 * Math.min(1, W.vis)));
       for (const c of cars) {
         if (c.on && c.ai) place(c);
         if (c.on && c.honk && horn <= 0 && c.g.position.distanceTo(p) < 25) { beep(330, .35); horn = 4; }
@@ -184,7 +186,7 @@ export function createLife(scene, world, player) {
         n.far += dt;
         const every = dist < 45 ? 1 : settings.ai === 'low' ? 6 : 3;
         if (dt && n.on && (frame + i) % every === 0) {
-          const danger = (driven && Math.abs(driven.speed) > 5 && dist < 9) || cars.some(c => c.on && c.ai && c.speed > 6 && Math.hypot(c.g.position.x - n.x, c.g.position.z - n.z) < 3.5);
+          const danger = life.extra.some(q => Math.hypot(q.x - n.x, q.z - n.z) < 5) || (driven && Math.abs(driven.speed) > 5 && dist < 9) || cars.some(c => c.on && c.ai && c.speed > 6 && Math.hypot(c.g.position.x - n.x, c.g.position.z - n.z) < 3.5);
           if (!(n === talker && talkTime > 0)) stepPed(n, people, danger, clock, n.far);
           n.far = 0;
         } else if (!n.on) n.far = 0;
@@ -206,7 +208,7 @@ export function createLife(scene, world, player) {
         if (!gas && !brake) c.speed *= Math.pow(.6, dt);
         g.rotation.y -= input.x * dt * 2 * W.grip * THREE.MathUtils.clamp(c.speed / 8, -1, 1);
         const x = g.position.x + Math.sin(g.rotation.y) * c.speed * dt, z = g.position.z + Math.cos(g.rotation.y) * c.speed * dt;
-        if (hit(x, z)) c.speed *= -.25; else g.position.set(x, 0, z);
+        if (hit(x, z)) { life.impact = Math.abs(c.speed); c.speed *= -.25; } else g.position.set(x, 0, z);
         p.copy(g.position); player.model.visible = false;
         camYaw = (camYaw - input.lookX * .005 * settings.sens) * Math.pow(.4, dt);
         input.lookX = input.lookY = 0; input.view = false;
@@ -226,7 +228,7 @@ export function createLife(scene, world, player) {
       use.textContent = driven ? 'Exit car' : near?.car ? 'Drive' : 'Talk';
       if (wanted && dt) {
         if (driven) leave();
-        else if (near?.car) { driven = near.car; driven.ai = false; driven.parked = false; driven.mine = true; camYaw = 0; labels(true); }
+        else if (near?.car) { life.stolen = !(near.car.parked || near.car.mine); driven = near.car; driven.ai = false; driven.parked = false; driven.mine = true; camYaw = 0; labels(true); }
         else if (near?.npc) { talker = near.npc; talk = pick(lines); talkTime = 4; }
       }
       wanted = false;

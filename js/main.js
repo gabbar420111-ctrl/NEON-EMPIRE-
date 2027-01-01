@@ -5,6 +5,7 @@ import { buildWorld } from './world.js';
 import { createPlayer } from './player.js';
 import { createLife } from './life.js';
 import { createWeather } from './weather.js';
+import { createPolice } from './police.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -26,6 +27,7 @@ const world = buildWorld(scene), player = createPlayer(scene);
 const life = createLife(scene, world, player);
 const weather = createWeather(scene, renderer, sun, hemi);
 weather.setTime = v => time = v;
+const police = createPolice(scene, player, life, world.solids);
 
 let playing = false, started = false, time = 17.5, scale = 1, last = 0, frames = 0, since = 0, saved = 0;
 function resize() {
@@ -52,7 +54,7 @@ function menu(open) {
   if (open) save();
 }
 function start(data) {
-  life.reset(data?.money); player.reset(data); time = data?.time ?? 17.5; started = true; menu(false); save();
+  life.reset(data?.money); police.reset(); player.reset(data); time = data?.time ?? 17.5; started = true; menu(false); save();
 }
 $('new').onclick = () => { if (!valid(load('save')) || $('new').dataset.sure) { delete $('new').dataset.sure; $('new').textContent = 'New game'; start(); } else { $('new').dataset.sure = 1; $('new').textContent = 'Tap again to replace your save'; } };
 $('cont').onclick = () => start(load('save'));
@@ -129,6 +131,7 @@ function loop(now) {
   sky();
   weather.update(playing ? dt : 0, camera, time, preset().dist, Math.min(raw, 1));
   life.update(playing ? dt : 0, camera, 1 - THREE.MathUtils.clamp(Math.sin((time - 6) / 12 * Math.PI) * 2 + .3, 0, 1), time);
+  police.update(playing ? dt : 0);
   renderer.render(scene, camera);
 }
 initInput(canvas);
