@@ -1,0 +1,19 @@
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#120f2b;color:#fff4e6;font:16px system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#game{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+[hidden]{display:none!important}
+button,select{font:inherit;color:inherit;background:#241d4dd9;border:1px solid #6ff2e0;border-radius:4px;padding:10px 14px;min-height:44px}
+button:disabled{opacity:.4}
+:focus-visible{outline:3px solid #ff5fa2}
+#menu{position:fixed;inset:0;overflow-y:auto;touch-action:pan-y;padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-left));background:linear-gradient(90deg,#120f2bf2 40%,#120f2b55)}
+h1{font:italic 900 clamp(48px,11vw,96px)/.85 Impact,"Arial Narrow",sans-serif;color:#ff5fa2;text-shadow:0 0 18px #ff5fa2aa;margin-bottom:16px}
+#main{display:flex;flex-direction:column;gap:8px;max-width:320px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.file input{max-width:180px}
+#stats{position:fixed;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));text-shadow:0 1px 3px #000}
+#pause{position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+#touch{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:10px}
+#touch button{width:68px;height:68px;border-radius:50%;touch-action:none}
+#stick{position:fixed;width:110px;height:110px;border:2px solid #6ff2e088;border-radius:50%;left:30px;bottom:30px;pointer-events:none}
+#stick i{position:absolute;left:31px;top:31px;width:44px;height:44px;border-radius:50%;background:#6ff2e0aa}
+body.pc #touch,body.pc #stick{display:none}
