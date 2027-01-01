@@ -20,7 +20,7 @@ export function spawnCar(c, cars, p) {
   }
   return c.on = false;
 }
-export function stepCars(cars, blockers, t, dt) {
+export function stepCars(cars, blockers, t, dt, grip = 1) {
   const sirens = cars.filter(c => c.on && c.ai && c.type.siren).map(pos);
   for (const c of cars) {
     if (!c.on || !c.ai) continue;
@@ -35,7 +35,7 @@ export function stepCars(cars, blockers, t, dt) {
       const ahead = ((c.along ? q.z : q.x) - c.s) * c.d - len / 2;
       if (ahead > -1 && ahead < gap && Math.abs(c.along ? q.x - here.x : q.z - here.z) < 2.2) { gap = ahead; blockedByPerson = true; }
     }
-    let target = Math.min(c.type.max, Math.sqrt(12 * Math.max(0, gap - 2)));
+    let target = Math.min(c.type.max * grip, Math.sqrt(12 * grip * Math.max(0, gap - 2)));
     for (let k = -3; k <= 3; k++) {
       const line = (k * 50 - c.s) * c.d - 8 - len / 2;
       if (line < -.5 || line > 40) continue;
@@ -43,7 +43,7 @@ export function stepCars(cars, blockers, t, dt) {
       let light = signal(c.along, t);
       // an ambulance turns cross traffic red
       if (!c.type.siren && sirens.some(s => Math.hypot(s.x - jx, s.z - jz) < 35 && (Math.abs(s.x - jx) < 3) !== c.along)) light = 'r';
-      if (light === 'r' || (light === 'y' && line > c.speed * c.speed / 16)) target = Math.min(target, Math.sqrt(12 * Math.max(0, line)));
+      if (light === 'r' || (light === 'y' && line > c.speed * c.speed / (16 * grip))) target = Math.min(target, Math.sqrt(12 * grip * Math.max(0, line)));
     }
     c.speed = target < c.speed ? target : Math.min(target, c.speed + 5 * dt);
     c.honk = blockedByPerson && c.speed < .5;

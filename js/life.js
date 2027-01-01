@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { input } from './input.js';
 import { load, store, settings } from './settings.js';
 import { TYPES, pos, spawnCar, spawnPed, stepCars, stepPed, signal } from './sim.js';
+import { W } from './weather.js';
 
 const R = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 const lines = ['The delivery apps pay better after dark.', 'Your brother? A guy like him raced at the harbor.', 'Nice night. Too many black cars, though.', 'The Vale family owns half this city.', 'Watch the traffic, driver.'];
@@ -94,14 +95,14 @@ export function createLife(scene, world, player) {
 
   const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 24, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { base: { value: new THREE.Color() }, time: { value: 0 }, night: { value: 0 } },
+    uniforms: { base: { value: new THREE.Color() }, time: { value: 0 }, night: { value: 0 }, cover: { value: 0 } },
     vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform vec3 base;uniform float time,night;varying vec3 v;
+    fragmentShader: `uniform vec3 base;uniform float time,night,cover;varying vec3 v;
     float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
     float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
     void main(){float y=max(v.y,0.);vec3 c=mix(base,base*vec3(.35,.45,.8),sqrt(y));
     vec2 p=v.xz/(y+.15)*2.+time*.02;float k=n(p)*.6+n(p*2.7)*.3+n(p*7.)*.1;
-    c=mix(c,mix(vec3(1.,.93,.88),base*1.4,night),smoothstep(.5,.8,k)*smoothstep(0.,.2,y)*.85);
+    c=mix(c,mix(vec3(1.,.93,.88),base*1.4,night),smoothstep(.5-cover*.45,.8-cover*.35,k)*smoothstep(0.,.2,y)*.85);
     c+=step(.996,h(floor(v.xz/(y+.3)*220.)))*night*y;gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -154,7 +155,7 @@ export function createLife(scene, world, player) {
       if (dt) auto = THREE.MathUtils.clamp(auto + (dt > .04 ? -.1 : dt < .025 ? .05 : 0) * dt, .4, 1);
       const rush = (time > 7 && time < 9) || (time > 17 && time < 19);
       const busy = (Math.hypot(p.x, p.z) < 90 ? 1 : .65) * (1 - night * .6) * auto;
-      const wantCars = Math.round(18 * settings.traffic * busy * (rush ? 1.4 : 1)), wantPeds = Math.min(COUNT, Math.round(32 * settings.peds * busy));
+      const wantCars = Math.round(18 * settings.traffic * busy * (rush ? 1.4 : 1)), wantPeds = Math.min(COUNT, Math.round(32 * settings.peds * busy * (1 - W.rain * .6)));
 
       let moving = 0;
       cars.forEach((c, i) => {
@@ -167,7 +168,7 @@ export function createLife(scene, world, player) {
         c.g.visible = c.on && c.g.position.distanceTo(p) < view;
       });
       const walkers = people.filter(n => n.on && n.state === 'cross');
-      if (dt) stepCars(cars, driven ? walkers : [p, ...walkers], clock, dt);
+      if (dt) stepCars(cars, driven ? walkers : [p, ...walkers], clock, dt, W.grip * (.6 + .4 * Math.min(1, W.vis)));
       for (const c of cars) {
         if (c.on && c.ai) place(c);
         if (c.on && c.honk && horn <= 0 && c.g.position.distanceTo(p) < 25) { beep(330, .35); horn = 4; }
@@ -201,9 +202,9 @@ export function createLife(scene, world, player) {
         const c = driven, g = c.g;
         const gas = input.run || input.y > .35, brake = input.jump || input.y < -.35;
         if (gas) c.speed = Math.min(28, c.speed + 12 * dt);
-        if (brake) c.speed = Math.max(-8, c.speed - 24 * dt);
+        if (brake) c.speed = Math.max(-8, c.speed - 24 * W.grip * dt);
         if (!gas && !brake) c.speed *= Math.pow(.6, dt);
-        g.rotation.y -= input.x * dt * 2 * THREE.MathUtils.clamp(c.speed / 8, -1, 1);
+        g.rotation.y -= input.x * dt * 2 * W.grip * THREE.MathUtils.clamp(c.speed / 8, -1, 1);
         const x = g.position.x + Math.sin(g.rotation.y) * c.speed * dt, z = g.position.z + Math.cos(g.rotation.y) * c.speed * dt;
         if (hit(x, z)) c.speed *= -.25; else g.position.set(x, 0, z);
         p.copy(g.position); player.model.visible = false;
@@ -244,6 +245,7 @@ export function createLife(scene, world, player) {
       sky.material.uniforms.base.value.copy(scene.fog.color);
       sky.material.uniforms.time.value = clock;
       sky.material.uniforms.night.value = night;
+      sky.material.uniforms.cover.value = W.cover;
     }
   };
   nextStop();

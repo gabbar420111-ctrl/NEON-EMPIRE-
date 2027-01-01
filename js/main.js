@@ -4,6 +4,7 @@ import { initInput, pollInput, clearInput, applyMode } from './input.js';
 import { buildWorld } from './world.js';
 import { createPlayer } from './player.js';
 import { createLife } from './life.js';
+import { createWeather } from './weather.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -23,6 +24,8 @@ sun.shadow.bias = -.0005; sun.shadow.normalBias = .05;
 scene.add(hemi, sun, sun.target);
 const world = buildWorld(scene), player = createPlayer(scene);
 const life = createLife(scene, world, player);
+const weather = createWeather(scene, renderer, sun, hemi);
+weather.setTime = v => time = v;
 
 let playing = false, started = false, time = 17.5, scale = 1, last = 0, frames = 0, since = 0, saved = 0;
 function resize() {
@@ -101,15 +104,16 @@ function sky() {
 }
 function loop(now) {
   requestAnimationFrame(loop);
-  if (settings.battery && now - last < 31) return;
+  const cap = settings.battery ? 30 : settings.fps;
+  if (cap && now - last < 1000 / cap - 2) return;
   const raw = (now - last) / 1000, dt = Math.min(raw, .05); last = now;
   if (playing) {
-    time = (time + dt / 30) % 24;
+    time = (time + dt * 24 / (settings.day * 60)) % 24;
     pollInput(dt);
     if ((saved += dt) > 10) { save(); saved = 0; }
     frames++; since += raw;
     if (since > 2) {
-      const fps = frames / since, target = settings.battery || matchMedia('(pointer: coarse)').matches ? 30 : 60;
+      const fps = frames / since, target = cap === 30 || matchMedia('(pointer: coarse)').matches ? 30 : 60;
       $('fps').textContent = Math.round(fps) + ' fps';
       if (settings.quality === 'auto') {
         const next = THREE.MathUtils.clamp(scale + (fps < target * .85 ? -.1 : fps > target * .95 ? .1 : 0), .6, 1);
@@ -123,6 +127,7 @@ function loop(now) {
   const p = player.model.position;
   for (const c of world.chunks) c.group.visible = Math.hypot(c.x - p.x, c.z - p.z) < preset().dist + 35;
   sky();
+  weather.update(playing ? dt : 0, camera, time, preset().dist, Math.min(raw, 1));
   life.update(playing ? dt : 0, camera, 1 - THREE.MathUtils.clamp(Math.sin((time - 6) / 12 * Math.PI) * 2 + .3, 0, 1), time);
   renderer.render(scene, camera);
 }
