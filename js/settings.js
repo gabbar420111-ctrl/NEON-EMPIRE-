@@ -11,10 +11,14 @@ export function load(name) {
 export function store(name, value) {
   try { localStorage.setItem(KEY + name, JSON.stringify(value)); } catch { /* storage blocked */ }
 }
-export const settings = { quality: 'auto', controls: 'auto', sens: 1, battery: false, ...load('settings') };
+export const settings = { quality: 'auto', controls: 'auto', sens: 1, battery: false, traffic: 1, peds: 1, ai: 'high', audio: .5, dist: 0, ...load('settings') };
 const weak = (navigator.deviceMemory || 4) <= 3 || (navigator.hardwareConcurrency || 4) <= 4;
 const touch = matchMedia('(pointer: coarse)').matches;
 export function preset() {
+  const p = base();
+  return settings.dist ? { ...p, dist: +settings.dist } : p;
+}
+function base() {
   if (settings.battery) return PRESETS.low;
   return PRESETS[settings.quality] || PRESETS[weak ? 'low' : touch ? 'medium' : 'high'];
 }

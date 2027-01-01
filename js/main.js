@@ -123,7 +123,7 @@ function loop(now) {
   const p = player.model.position;
   for (const c of world.chunks) c.group.visible = Math.hypot(c.x - p.x, c.z - p.z) < preset().dist + 35;
   sky();
-  life.update(playing ? dt : 0, camera, 1 - THREE.MathUtils.clamp(Math.sin((time - 6) / 12 * Math.PI) * 2 + .3, 0, 1));
+  life.update(playing ? dt : 0, camera, 1 - THREE.MathUtils.clamp(Math.sin((time - 6) / 12 * Math.PI) * 2 + .3, 0, 1), time);
   renderer.render(scene, camera);
 }
 initInput(canvas);
