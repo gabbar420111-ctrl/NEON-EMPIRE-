@@ -3,6 +3,7 @@ import { settings, preset, load, store } from './settings.js';
 import { initInput, pollInput, clearInput, applyMode } from './input.js';
 import { buildWorld } from './world.js';
 import { createPlayer } from './player.js';
+import { createLife } from './life.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -21,6 +22,7 @@ Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, f
 sun.shadow.bias = -.0005; sun.shadow.normalBias = .05;
 scene.add(hemi, sun, sun.target);
 const world = buildWorld(scene), player = createPlayer(scene);
+const life = createLife(scene, world, player);
 
 let playing = false, started = false, time = 17.5, scale = 1, last = 0, frames = 0, since = 0, saved = 0;
 function resize() {
@@ -35,7 +37,7 @@ function graphics() {
   sun.shadow.map?.dispose(); sun.shadow.map = null;
   scene.fog.far = p.dist; scale = 1; resize();
 }
-const snapshot = () => ({ game: 'neon-empire', version: 1, x: player.model.position.x, z: player.model.position.z, yaw: player.state.yaw, time });
+const snapshot = () => ({ game: 'neon-empire', version: 1, x: player.model.position.x, z: player.model.position.z, yaw: player.state.yaw, time, money: life.money });
 const valid = s => s?.game === 'neon-empire' && [s.x, s.z, s.yaw, s.time].every(Number.isFinite);
 const save = () => { if (started) store('save', snapshot()); };
 function menu(open) {
@@ -47,7 +49,7 @@ function menu(open) {
   if (open) save();
 }
 function start(data) {
-  player.reset(data); time = data?.time ?? 17.5; started = true; menu(false); save();
+  life.reset(data?.money); player.reset(data); time = data?.time ?? 17.5; started = true; menu(false); save();
 }
 $('new').onclick = () => { if (!valid(load('save')) || $('new').dataset.sure) { delete $('new').dataset.sure; $('new').textContent = 'New game'; start(); } else { $('new').dataset.sure = 1; $('new').textContent = 'Tap again to replace your save'; } };
 $('cont').onclick = () => start(load('save'));
@@ -117,10 +119,11 @@ function loop(now) {
     }
     $('clock').textContent = String(Math.floor(time)).padStart(2, '0') + ':' + String(Math.floor(time % 1 * 60)).padStart(2, '0');
   }
-  player.update(playing ? dt : 0, camera, world.solids);
+  if (!life.driving) player.update(playing ? dt : 0, camera, world.solids);
   const p = player.model.position;
   for (const c of world.chunks) c.group.visible = Math.hypot(c.x - p.x, c.z - p.z) < preset().dist + 35;
   sky();
+  life.update(playing ? dt : 0, camera, 1 - THREE.MathUtils.clamp(Math.sin((time - 6) / 12 * Math.PI) * 2 + .3, 0, 1));
   renderer.render(scene, camera);
 }
 initInput(canvas);
